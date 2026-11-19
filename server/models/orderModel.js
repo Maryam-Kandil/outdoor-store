@@ -1,9 +1,8 @@
-
-const pool = require('../db');
+const db = require('../db');
 
 // Get all orders with their items
 const getAllOrders = async () => {
-    const result = await pool.query(
+    const result = await db.query(
         `SELECT
             orders.id AS order_id,
             orders.user_id,
@@ -29,9 +28,9 @@ const getAllOrders = async () => {
     return result.rows;
 };
 
-// Get a specific order
+// Get a specific order with its items
 const getOrderById = async (id) => {
-    const result = await pool.query(
+    const result = await db.query(
         `SELECT
             orders.id AS order_id,
             orders.user_id,
@@ -53,25 +52,27 @@ const getOrderById = async (id) => {
             ON order_items.product_id = products.id
          WHERE orders.id = $1
          ORDER BY order_items.id`,
-        [Number(id)]
+        [id]
     );
 
     return result.rows;
 };
 
 /**
- * Create an order and update product stock
+ * Create an order and update product stock.
  * All database operations use the same transaction.
  */
 const createOrder = async ({ user_id, shipping_address, items }) => {
-    const client = await pool.connect();
+    const client = await db.pool.connect();
 
     try {
         await client.query('BEGIN');
 
         // Check that the user exists
         const userResult = await client.query(
-            'SELECT id FROM users WHERE id = $1',
+            `SELECT id
+             FROM users
+             WHERE id = $1`,
             [user_id]
         );
 
@@ -147,21 +148,29 @@ const createOrder = async ({ user_id, shipping_address, items }) => {
             );
         }
 
+        // Confirm all database changes
         await client.query('COMMIT');
 
         return {
             order,
             items: orderItems
         };
+
     } catch (error) {
+        // Undo all changes if any operation fails
         try {
             await client.query('ROLLBACK');
         } catch (rollbackError) {
-            console.error('Transaction rollback failed:', rollbackError);
+            console.error(
+                'Transaction rollback failed:',
+                rollbackError
+            );
         }
 
         throw error;
+
     } finally {
+        // Release the database connection
         client.release();
     }
 };

@@ -1,15 +1,36 @@
 const express = require('express');
 const usersRouter = express.Router();
 const usersController = require('../controllers/usersController');
+const { authenticateToken } = require('../middleware/authMiddleware');
+const { authorizeRole } = require('../middleware/authorizeRole');
 
+// Get all users (admin only)
+usersRouter.get(
+    '/',
+    authenticateToken,
+    authorizeRole('admin'),
+    usersController.getAllUsers
+);
 
-// Get all users
-usersRouter.get('/', usersController.getAllUsers);
+// Get a specific user by ID (own account or admin)
+usersRouter.get(
+    '/:id',
+    authenticateToken,
+    usersController.getUserById
+);
 
-// Get a specific user by ID
-usersRouter.get('/:id', usersController.getUserById);
+// Update user information (own account or admin)
+usersRouter.patch(
+    '/:id',
+    authenticateToken,
+    usersController.updateUser
+);
 
-// Create a new user
-usersRouter.post('/', usersController.createUser);
+// Delete a user account (own account or admin)
+usersRouter.delete(
+    '/:id',
+    authenticateToken,
+    usersController.deleteUser
+);
 
 module.exports = usersRouter;

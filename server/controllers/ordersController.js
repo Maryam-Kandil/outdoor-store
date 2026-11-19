@@ -1,14 +1,13 @@
-
 const orderModel = require('../models/orderModel');
 
-// Get all orders with their items
+// Get all orders with their items (Admin only)
 const getAllOrders = async (req, res) => {
     try {
         const orders = await orderModel.getAllOrders();
-        res.json(orders);
+        return res.json(orders);
     } catch (error) {
         console.error(error);
-        res.status(500).json({
+        return res.status(500).json({
             error: 'Internal server error'
         });
     }
@@ -33,26 +32,36 @@ const getOrderById = async (req, res) => {
             });
         }
 
-        res.json(order);
+        // Customers can only view their own orders.
+        // Admins can view any order.
+        if (
+            req.user.role !== 'admin' &&
+            String(order[0].user_id) !== String(req.user.id)
+        ) {
+            return res.status(403).json({
+                error: 'You are not allowed to view this order'
+            });
+        }
+
+        return res.json(order);
     } catch (error) {
         console.error(error);
-        res.status(500).json({
+        return res.status(500).json({
             error: 'Internal server error'
         });
     }
 };
 
-
+// Create a new order for the authenticated user
 const createOrder = async (req, res) => {
-    const { user_id, shipping_address, items } = req.body || {};
+    const { shipping_address, items } = req.body || {};
 
-    // Validate user ID
-    if (
-        !Number.isSafeInteger(user_id) ||
-        user_id <= 0
-    ) {
-        return res.status(400).json({
-            error: 'Invalid user ID'
+    // Get the user ID from the authenticated token.
+    const user_id = Number(req.user.id);
+
+    if (!Number.isSafeInteger(user_id) || user_id <= 0) {
+        return res.status(401).json({
+            error: 'Invalid authenticated user'
         });
     }
 

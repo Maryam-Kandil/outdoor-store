@@ -1,4 +1,3 @@
-
 const userModel = require('../models/userModel');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
@@ -29,6 +28,7 @@ const register = async (req, res) => {
         });
     }
 
+    // Validate phone
     if (
         phone !== undefined &&
         phone !== null &&
@@ -39,9 +39,21 @@ const register = async (req, res) => {
         });
     }
 
+    if (!process.env.JWT_SECRET) {
+        console.error('JWT_SECRET is missing');
+
+        return res.status(500).json({
+            error: 'Internal server error'
+        });
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+
     try {
         // Check whether the email is already registered
-        const existingUser = await userModel.getUserForLogin(email.trim());
+        const existingUser = await userModel.getUserForLogin(
+            normalizedEmail
+        );
 
         if (existingUser) {
             return res.status(409).json({
@@ -55,7 +67,7 @@ const register = async (req, res) => {
         const user = await userModel.createUser({
             first_name: first_name.trim(),
             last_name: last_name.trim(),
-            email: email.trim(),
+            email: normalizedEmail,
             phone: phone?.trim() || null,
             passwordHash
         });
@@ -65,6 +77,13 @@ const register = async (req, res) => {
             user
         });
     } catch (error) {
+        // Handle duplicate email at database level
+        if (error.code === '23505') {
+            return res.status(409).json({
+                error: 'Email is already registered'
+            });
+        }
+
         console.error(error);
 
         return res.status(500).json({
@@ -97,7 +116,9 @@ const login = async (req, res) => {
     }
 
     try {
-        const user = await userModel.getUserForLogin(email.trim());
+        const user = await userModel.getUserForLogin(
+            email.trim().toLowerCase()
+        );
 
         // Use the same message for an unknown email or incorrect password
         if (!user) {
