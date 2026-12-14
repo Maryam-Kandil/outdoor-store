@@ -1,168 +1,216 @@
 # Outdoor Store
 
-A full-stack e-commerce web application for outdoor products, currently under development.
+Outdoor Store is a full-stack e-commerce project designed for an online store specializing in camping, beach, and travel products.
 
-## Overview
+The project aims to provide a complete shopping experience, including product browsing, category management, user accounts, authentication, and order management.
 
-Outdoor Store is a full-stack e-commerce web application designed to provide users with a simple way to browse outdoor products, view product details, manage their shopping cart, and place orders.
-
-The project is being developed with a focus on applying software engineering fundamentals, database design, RESTful APIs, and frontend-backend integration.
+The backend development has been completed using Node.js, Express.js, and PostgreSQL, providing RESTful APIs and the core functionality required to support the application. Frontend development is planned as the next stage of the project.
 
 ## Tech Stack
 
-### Backend
-- Node.js
-- Express.js
-- PostgreSQL
-- `pg`
-- `dotenv`
+- **Runtime:** Node.js
+- **Backend:** Express.js
+- **Database:** PostgreSQL
+- **Database Client:** node-postgres (`pg`)
+- **Authentication:** JSON Web Tokens (JWT)
+- **Password Hashing:** bcryptjs
+- **Security:** Helmet, CORS
+- **Environment Configuration:** dotenv
 
-### Frontend
-- React
+## Features
 
-### Development Tools
-- Git
-- GitHub
-- Visual Studio Code
+- User registration and login.
+- Password hashing and JWT-based authentication.
+- Role-based authorization for customers and administrators.
+- Product and category management.
+- User account management.
+- Order creation and retrieval.
+- PostgreSQL transactions for order creation.
+- Input validation and parameterized SQL queries.
+- Centralized error handling.
+- Database connection verification before server startup.
+
+## Project Status
+
+The backend is implemented, including RESTful APIs, authentication, authorization, and PostgreSQL database integration.
+
+Frontend development and integration with the backend APIs are planned for the next stage.
 
 ## Project Structure
 
 ```text
 outdoor-store/
+├── database/
+│   └── schema.sql
+│
+├── docs/
+│   ├── project-overview.md
+│   ├── requirements.md
+│   ├── system-architecture.md
+│   ├── database-design.md
+│   └── testing-documentation.md
+│
 ├── server/
-│   ├── server.js
+│   ├── controllers/
+│   ├── middleware/
+│   ├── models/
+│   ├── routes/
+│   │   ├── authRoutes.js
+│   │   ├── categories.js
+│   │   ├── orders.js
+│   │   ├── products.js
+│   │   └── users.js
 │   ├── db.js
-│   └── routes/
-│       ├── products.js
-│       ├── categories.js
-│       └── users.js
+│   └── server.js
+│
+├── .env.example
 ├── .gitignore
 ├── package.json
 ├── package-lock.json
 └── README.md
 ```
 
-## Current API Endpoints
+## API Overview
+
+**Base URL:** `http://localhost:3000`
+
+### Authentication
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| POST | `/auth/register` | Register a new customer | Public |
+| POST | `/auth/login` | Authenticate a user | Public |
+
 ### Products
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/products` | Get all products |
-| GET | `/products/:id` | Get a product by ID with its category |
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| GET | `/products` | Retrieve all products | Public |
+| GET | `/products/:id` | Retrieve a product | Public |
+| POST | `/products` | Create a product | Admin |
+| PATCH | `/products/:id` | Update a product | Admin |
+| DELETE | `/products/:id` | Delete a product | Admin |
 
 ### Categories
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/categories` | Get all categories |
-| GET | `/categories/:id/products` | Get products belonging to a category |
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| GET | `/categories` | Retrieve all categories | Public |
+| GET | `/categories/:id/products` | Retrieve products in a category | Public |
+| POST | `/categories` | Create a category | Admin |
+| PATCH | `/categories/:id` | Update a category | Admin |
+| DELETE | `/categories/:id` | Delete a category | Admin |
 
 ### Users
 
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/users` | Get all users |
-| POST | `/users` | Create a new user |
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| GET | `/users` | Retrieve all users | Admin |
+| GET | `/users/:id` | Retrieve a user account | Owner / Admin |
+| PATCH | `/users/:id` | Update a user account | Owner / Admin |
+| DELETE | `/users/:id` | Delete a user account | Owner / Admin |
+
+### Orders
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| GET | `/orders` | Retrieve all orders | Admin |
+| GET | `/orders/:id` | Retrieve a specific order | Owner / Admin |
+| POST | `/orders` | Create a new order | Authenticated User |
+
+### Health Check
+
+| Method | Endpoint | Description | Access |
+|---|---|---|---|
+| GET | `/health` | Check server availability | Public |
 
 ## Database
 
-The project uses PostgreSQL as the relational database.
+The application uses PostgreSQL with the following main tables:
 
-The current database schema includes the following tables:
+- `users`
+- `categories`
+- `products`
+- `product_categories`
+- `orders`
+- `order_items`
 
-- `users` — stores user information.
-- `categories` — stores product categories.
-- `products` — stores product information and stock quantities.
-- `product_categories` — connects products with categories.
-- `orders` — stores customer orders.
-- `order_items` — stores the products included in each order.
+Primary keys, foreign keys, unique constraints, and check constraints help maintain data integrity.
 
-The database is hosted using Supabase.
+See [Database Design](docs/database-design.md) for more details.
+
+The database schema is available in [`database/schema.sql`](database/schema.sql).
 
 ## Getting Started
 
-### Prerequisites
-
-Make sure you have the following installed:
-
-- Node.js
-- npm
-- PostgreSQL or a Supabase PostgreSQL database
-
-### Installation
-
-1. Clone the repository:
+### 1. Clone the repository
 
 ```bash
 git clone https://github.com/Maryam_Kandil/outdoor-store.git
-cd outdoor-store 
+cd outdoor-store
 ```
 
-2. Install the dependencies:
+### 2. Install dependencies
 
 ```bash
 npm install
 ```
 
-3. Create a `.env` file in the project root and add your database connection string:
+### 3. Configure environment variables
+
+Create a `.env` file in the project root:
 
 ```env
+PORT=3000
+NODE_ENV=development
 DATABASE_URL=your_database_connection_string
+DB_SSL=false
+JWT_SECRET=your_secret_key
+CORS_ORIGIN=
 ```
 
-4. Start the server:
+Use your own PostgreSQL connection string and a secure JWT secret. Do not commit your `.env` file.
+
+### 4. Start the server
 
 ```bash
-node server/server.js
+npm start
 ```
 
-The server will run on:
-
-```text
-http://localhost:3000
-```
-
-## Project Status
-
-The project is currently under active development.
-
-### Completed
-
-- PostgreSQL database schema and relationships
-- Database connection using `pg`
-- Express.js backend setup
-- Product API endpoints
-- Category API endpoints
-- User API endpoints
-- User creation using POST requests
-- Basic error handling
-- Git and GitHub repository setup
-
-
-### In Progress
-
-- User authentication and authorization
-- Shopping cart
-- Order management
-- Product management
-- React frontend
-- Frontend-backend integration
-- Testing and deployment
+The application verifies the database connection before starting the Express server. Once the connection succeeds, the server listens on the configured port.
 
 ## Security
 
-- Database credentials and environment variables are stored in a `.env` file.
-- The `.env` file is excluded from version control using `.gitignore`.
-- Database queries use parameterized SQL queries to help prevent SQL injection.
-- Sensitive credentials and tokens are not included in the repository.
+- Passwords are hashed before being stored.
+- JWT tokens authenticate protected requests.
+- Role-based middleware restricts administrative operations.
+- SQL queries use parameterized values.
+- Helmet sets additional HTTP security headers.
+- CORS controls allowed browser origins.
+- Sensitive environment variables are kept outside the source code.
 
-## Future Improvements
+## Testing
 
-- Add user authentication and authorization.
-- Implement shopping cart functionality.
-- Implement order creation and management.
-- Add product creation, updating, and deletion.
-- Build the frontend using React.
-- Add input validation and improved error handling.
-- Add automated tests.
-- Deploy the application.
+API endpoints are tested using Postman.
+
+Test cases and their results are documented in [Testing Documentation](docs/testing-documentation.md).
+
+## Future Development
+
+- Develop a responsive frontend for customers and administrators.
+- Integrate the frontend with the existing backend APIs.
+- Expand API testing and integration coverage.
+
+## Documentation
+
+- [Project Overview](docs/project-overview.md)
+- [Requirements](docs/requirements.md)
+- [System Architecture](docs/system-architecture.md)
+- [Database Design](docs/database-design.md)
+- [Testing Documentation](docs/testing-documentation.md)
+
+## Author
+
+**Maryam Kandil**  
+Curious and driven **software engineer** exploring the intersection of **AI**, **web apps**, and **IoT innovation**.  
+Passionate about turning ideas into **interactive, intelligent systems** that make technology more human.

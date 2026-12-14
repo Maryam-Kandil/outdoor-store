@@ -1,69 +1,75 @@
 const categoryModel = require('../models/categoryModel');
 
-// Get all categories
+const ALLOWED_FIELDS = ['name', 'description'];
+const POSITIVE_INT_REGEX = /^\d+$/;
+
+const isValidId = (id) => POSITIVE_INT_REGEX.test(id) && Number(id) > 0;
+
 const getAllCategories = async (req, res) => {
     try {
         const categories = await categoryModel.getAllCategories();
-        return res.json(categories);
+
+        return res.json({
+            success: true,
+            categories
+        });
     } catch (error) {
         console.error(error);
         return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Internal server error'
         });
     }
 };
 
-// Get all products belonging to a category
 const getProductsByCategoryId = async (req, res) => {
-    const id = req.params.id;
+    const { id } = req.params;
 
-    if (!/^\d+$/.test(id) || Number(id) <= 0) {
+    if (!isValidId(id)) {
         return res.status(400).json({
-            error: 'Invalid category ID'
+            success: false,
+            message: 'Invalid category ID'
         });
     }
 
     try {
-        const products = await categoryModel.getProductsByCategoryId(id);
-
-        // Check whether the category exists
-        const categories = await categoryModel.getAllCategories();
-        const categoryExists = categories.some(
-            category => String(category.id) === id
-        );
-
-        if (!categoryExists) {
+        const category = await categoryModel.getCategoryById(id);
+        if (!category) {
             return res.status(404).json({
-                error: 'Category not found'
+                success: false,
+                message: 'Category not found'
             });
         }
 
-        return res.json(products);
+        const products = await categoryModel.getProductsByCategoryId(id);
+
+        return res.json({
+            success: true,
+            products
+        });
     } catch (error) {
         console.error(error);
         return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Internal server error'
         });
     }
 };
 
-// Create a new category (Admin only)
 const createCategory = async (req, res) => {
     const { name, description } = req.body || {};
 
     if (typeof name !== 'string' || name.trim().length === 0) {
         return res.status(400).json({
-            error: 'Category name is required'
+            success: false,
+            message: 'Category name is required'
         });
     }
 
-    if (
-        description !== undefined &&
-        description !== null &&
-        typeof description !== 'string'
-    ) {
+    if (description !== undefined && description !== null && typeof description !== 'string') {
         return res.status(400).json({
-            error: 'Invalid category description'
+            success: false,
+            message: 'Invalid category description'
         });
     }
 
@@ -74,40 +80,55 @@ const createCategory = async (req, res) => {
         });
 
         return res.status(201).json({
+            success: true,
             message: 'Category created successfully',
             category
         });
     } catch (error) {
         if (error.code === '23505') {
             return res.status(409).json({
-                error: 'Category already exists'
+                success: false,
+                message: 'Category already exists'
             });
         }
 
         console.error(error);
         return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Internal server error'
         });
     }
 };
 
-// Update an existing category (Admin only)
 const updateCategory = async (req, res) => {
-    const id = req.params.id;
+    const { id } = req.params;
 
-    if (!/^\d+$/.test(id) || Number(id) <= 0) {
+    if (!isValidId(id)) {
         return res.status(400).json({
-            error: 'Invalid category ID'
+            success: false,
+            message: 'Invalid category ID'
         });
     }
 
-    const { name, description } = req.body || {};
+    const body = req.body || {};
+    const unsupportedFields = Object.keys(body).filter((key) => !ALLOWED_FIELDS.includes(key));
+
+    if (unsupportedFields.length > 0) {
+        return res.status(400).json({
+            success: false,
+            message: 'Unsupported fields',
+            fields: unsupportedFields
+        });
+    }
+
+    const { name, description } = body;
     const fields = {};
 
     if (name !== undefined) {
         if (typeof name !== 'string' || name.trim().length === 0) {
             return res.status(400).json({
-                error: 'Invalid category name'
+                success: false,
+                message: 'Invalid category name'
             });
         }
         fields.name = name.trim();
@@ -116,7 +137,8 @@ const updateCategory = async (req, res) => {
     if (description !== undefined) {
         if (description !== null && typeof description !== 'string') {
             return res.status(400).json({
-                error: 'Invalid category description'
+                success: false,
+                message: 'Invalid category description'
             });
         }
         fields.description = description?.trim() || null;
@@ -124,20 +146,8 @@ const updateCategory = async (req, res) => {
 
     if (Object.keys(fields).length === 0) {
         return res.status(400).json({
-            error: 'At least one valid field is required'
-        });
-    }
-
-    // Reject unsupported fields
-    const allowedFields = ['name', 'description'];
-    const unsupportedFields = Object.keys(req.body || {}).filter(
-        key => !allowedFields.includes(key)
-    );
-
-    if (unsupportedFields.length > 0) {
-        return res.status(400).json({
-            error: 'Unsupported fields',
-            fields: unsupportedFields
+            success: false,
+            message: 'At least one valid field is required'
         });
     }
 
@@ -146,35 +156,39 @@ const updateCategory = async (req, res) => {
 
         if (!category) {
             return res.status(404).json({
-                error: 'Category not found'
+                success: false,
+                message: 'Category not found'
             });
         }
 
         return res.json({
+            success: true,
             message: 'Category updated successfully',
             category
         });
     } catch (error) {
         if (error.code === '23505') {
             return res.status(409).json({
-                error: 'Category name already exists'
+                success: false,
+                message: 'Category name already exists'
             });
         }
 
         console.error(error);
         return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Internal server error'
         });
     }
 };
 
-// Delete a category (Admin only)
 const deleteCategory = async (req, res) => {
-    const id = req.params.id;
+    const { id } = req.params;
 
-    if (!/^\d+$/.test(id) || Number(id) <= 0) {
+    if (!isValidId(id)) {
         return res.status(400).json({
-            error: 'Invalid category ID'
+            success: false,
+            message: 'Invalid category ID'
         });
     }
 
@@ -183,24 +197,28 @@ const deleteCategory = async (req, res) => {
 
         if (!category) {
             return res.status(404).json({
-                error: 'Category not found'
+                success: false,
+                message: 'Category not found'
             });
         }
 
         return res.json({
+            success: true,
             message: 'Category deleted successfully',
             category
         });
     } catch (error) {
         if (error.code === '23503') {
             return res.status(409).json({
-                error: 'Cannot delete category because it is still referenced by other records'
+                success: false,
+                message: 'Cannot delete category because it is still referenced by other records'
             });
         }
 
         console.error(error);
         return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Internal server error'
         });
     }
 };

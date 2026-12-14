@@ -1,6 +1,10 @@
 const db = require('../db');
 
-// Get all categories from the database.
+const ALLOWED_CATEGORY_UPDATE_FIELDS = [
+    'name',
+    'description'
+];
+
 const getAllCategories = async () => {
     const result = await db.query(
         `SELECT id, name, description, created_at
@@ -11,7 +15,6 @@ const getAllCategories = async () => {
     return result.rows;
 };
 
-// Get all products belonging to a specific category. 
 const getProductsByCategoryId = async (id) => {
     const result = await db.query(
         `SELECT
@@ -35,7 +38,6 @@ const getProductsByCategoryId = async (id) => {
     return result.rows;
 };
 
-// Create a new category.
 const createCategory = async ({ name, description }) => {
     const result = await db.query(
         `INSERT INTO categories (name, description)
@@ -47,28 +49,21 @@ const createCategory = async ({ name, description }) => {
     return result.rows[0];
 };
 
-/**
- * Update an existing category dynamically.
- * Only provided and allowed fields will be updated.
- */
 const updateCategory = async (id, fields) => {
-    const allowedFields = ['name', 'description'];
-
     const updates = Object.entries(fields)
         .filter(([key, value]) =>
-            allowedFields.includes(key) && value !== undefined
+            ALLOWED_CATEGORY_UPDATE_FIELDS.includes(key) && value !== undefined
         );
 
     if (updates.length === 0) {
-        return null;
+        return { noUpdates: true };
     }
-
-    const values = updates.map(([key, value]) => value);
 
     const setClause = updates
         .map(([key], index) => `${key} = $${index + 1}`)
         .join(', ');
 
+    const values = updates.map(([, value]) => value);
     values.push(id);
 
     const result = await db.query(
@@ -82,10 +77,6 @@ const updateCategory = async (id, fields) => {
     return result.rows[0] || null;
 };
 
-/**
- * Delete a category by ID.
- * Related product-category associations are handled by the database.
- */
 const deleteCategory = async (id) => {
     const result = await db.query(
         `DELETE FROM categories

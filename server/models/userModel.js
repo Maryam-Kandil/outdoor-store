@@ -1,6 +1,12 @@
 const db = require('../db');
 
-// Get all users from the database
+const ALLOWED_UPDATE_FIELDS = [
+    'first_name',
+    'last_name',
+    'email',
+    'phone'
+];
+
 const getAllUsers = async () => {
     const result = await db.query(
         `SELECT id, first_name, last_name, email, phone, created_at
@@ -11,7 +17,6 @@ const getAllUsers = async () => {
     return result.rows;
 };
 
-// Get one user by ID
 const getUserById = async (id) => {
     const result = await db.query(
         `SELECT id, first_name, last_name, email, phone, created_at
@@ -23,7 +28,6 @@ const getUserById = async (id) => {
     return result.rows[0] || null;
 };
 
-// Create a new user
 const createUser = async ({
     first_name,
     last_name,
@@ -42,7 +46,6 @@ const createUser = async ({
     return result.rows[0];
 };
 
-// Get a user by email for authentication
 const getUserForLogin = async (email) => {
     const result = await db.query(
         `SELECT id, first_name, last_name, email, password_hash, role
@@ -54,33 +57,28 @@ const getUserForLogin = async (email) => {
     return result.rows[0] || null;
 };
 
-/**
- * Update user information.
- * Only provided fields will be updated.
- */
 const updateUser = async (id, fields) => {
-    const allowedFields = [
-        'first_name',
-        'last_name',
-        'email',
-        'phone'
-    ];
-
     const updates = Object.entries(fields)
         .filter(([key, value]) =>
-            allowedFields.includes(key) && value !== undefined
-        );
+            ALLOWED_UPDATE_FIELDS.includes(key) && value !== undefined
+        )
+        .map(([key, value]) => {
+            if (key === 'email' && typeof value === 'string') {
+                return [key, value.trim().toLowerCase()];
+            }
+
+            return [key, value];
+        });
 
     if (updates.length === 0) {
-        return null;
+        return { noUpdates: true };
     }
-
-    const values = updates.map(([key, value]) => value);
 
     const setClause = updates
         .map(([key], index) => `${key} = $${index + 1}`)
         .join(', ');
 
+    const values = updates.map(([, value]) => value);
     values.push(id);
 
     const result = await db.query(
@@ -94,7 +92,6 @@ const updateUser = async (id, fields) => {
     return result.rows[0] || null;
 };
 
-// Delete a user by ID.
 const deleteUser = async (id) => {
     const result = await db.query(
         `DELETE FROM users

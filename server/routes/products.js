@@ -4,19 +4,9 @@ const productsController = require('../controllers/productsController');
 const { authenticateToken } = require('../middleware/authMiddleware');
 const { authorizeRole } = require('../middleware/authorizeRole');
 
-// Get all products
-productsRouter.get(
-    '/',
-    productsController.getAllProducts
-);
+productsRouter.get('/', productsController.getAllProducts);
+productsRouter.get('/:id', productsController.getProductById);
 
-// Get a product by ID with its categories
-productsRouter.get(
-    '/:id',
-    productsController.getProductById
-);
-
-// Create a product (admin only)
 productsRouter.post(
     '/',
     authenticateToken,
@@ -24,7 +14,6 @@ productsRouter.post(
     productsController.createProduct
 );
 
-// Update a product (admin only)
 productsRouter.patch(
     '/:id',
     authenticateToken,
@@ -32,7 +21,6 @@ productsRouter.patch(
     productsController.updateProduct
 );
 
-// Delete a product (admin only)
 productsRouter.delete(
     '/:id',
     authenticateToken,

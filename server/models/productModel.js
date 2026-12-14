@@ -1,6 +1,13 @@
 const db = require('../db');
 
-// Get all products with their basic details
+const ALLOWED_PRODUCT_UPDATE_FIELDS = [
+    'name',
+    'description',
+    'price',
+    'stock_quantity',
+    'image_url'
+];
+
 const getAllProducts = async () => {
     const result = await db.query(
         `SELECT id, name, description, price, stock_quantity, image_url, created_at
@@ -11,10 +18,9 @@ const getAllProducts = async () => {
     return result.rows;
 };
 
-// Get a product by ID with all its associated categories
 const getProductById = async (id) => {
     const result = await db.query(
-        `SELECT 
+        `SELECT
             p.id AS product_id,
             p.name AS product_name,
             p.description,
@@ -25,7 +31,7 @@ const getProductById = async (id) => {
             COALESCE(
                 json_agg(
                     json_build_object('id', c.id, 'name', c.name)
-                ) FILTER (WHERE c.id IS NOT NULL), 
+                ) FILTER (WHERE c.id IS NOT NULL),
                 '[]'
             ) AS categories
          FROM products p
@@ -39,17 +45,9 @@ const getProductById = async (id) => {
     return result.rows[0] || null;
 };
 
-// Create a new product
-const createProduct = async ({
-    name,
-    description,
-    price,
-    stock_quantity,
-    image_url
-}) => {
+const createProduct = async ({ name, description, price, stock_quantity, image_url }) => {
     const result = await db.query(
-        `INSERT INTO products
-            (name, description, price, stock_quantity, image_url)
+        `INSERT INTO products (name, description, price, stock_quantity, image_url)
          VALUES ($1, $2, $3, $4, $5)
          RETURNING id, name, description, price, stock_quantity, image_url, created_at`,
         [name, description, price, stock_quantity, image_url]
@@ -58,30 +56,21 @@ const createProduct = async ({
     return result.rows[0];
 };
 
-// Update an existing product dynamically
 const updateProduct = async (id, fields) => {
-    const allowedFields = [
-        'name',
-        'description',
-        'price',
-        'stock_quantity',
-        'image_url'
-    ];
-
     const updates = Object.entries(fields)
         .filter(([key, value]) =>
-            allowedFields.includes(key) && value !== undefined
+            ALLOWED_PRODUCT_UPDATE_FIELDS.includes(key) && value !== undefined
         );
 
     if (updates.length === 0) {
-        return null;
+        return { noUpdates: true };
     }
 
-    const values = updates.map(([key, value]) => value);
     const setClause = updates
         .map(([key], index) => `${key} = $${index + 1}`)
         .join(', ');
 
+    const values = updates.map(([, value]) => value);
     values.push(id);
 
     const result = await db.query(
@@ -95,7 +84,6 @@ const updateProduct = async (id, fields) => {
     return result.rows[0] || null;
 };
 
-// Delete a product by ID
 const deleteProduct = async (id) => {
     const result = await db.query(
         `DELETE FROM products

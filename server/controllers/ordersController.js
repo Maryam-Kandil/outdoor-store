@@ -1,88 +1,93 @@
 const orderModel = require('../models/orderModel');
 
-// Get all orders with their items (Admin only)
+const POSITIVE_INT_REGEX = /^\d+$/;
+
 const getAllOrders = async (req, res) => {
     try {
         const orders = await orderModel.getAllOrders();
-        return res.json(orders);
+
+        return res.json({
+            success: true,
+            orders
+        });
     } catch (error) {
         console.error(error);
         return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Internal server error'
         });
     }
 };
 
-// Get a specific order
 const getOrderById = async (req, res) => {
-    const id = req.params.id;
+    const { id } = req.params;
 
-    if (!/^\d+$/.test(id) || Number(id) <= 0) {
+    if (!POSITIVE_INT_REGEX.test(id) || Number(id) <= 0) {
         return res.status(400).json({
-            error: 'Invalid order ID'
+            success: false,
+            message: 'Invalid order ID'
         });
     }
 
     try {
         const order = await orderModel.getOrderById(id);
 
-        if (order.length === 0) {
+        if (!order || order.length === 0) {
             return res.status(404).json({
-                error: 'Order not found'
+                success: false,
+                message: 'Order not found'
             });
         }
 
-        // Customers can only view their own orders.
-        // Admins can view any order.
+        // Only admins or the order owner can access order details
         if (
-            req.user.role !== 'admin' &&
-            String(order[0].user_id) !== String(req.user.id)
+            req.user?.role !== 'admin' &&
+            String(order[0].user_id) !== String(req.user?.id)
         ) {
             return res.status(403).json({
-                error: 'You are not allowed to view this order'
+                success: false,
+                message: 'You are not allowed to view this order'
             });
         }
 
-        return res.json(order);
+        return res.json({
+            success: true,
+            order
+        });
     } catch (error) {
         console.error(error);
         return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Internal server error'
         });
     }
 };
 
-// Create a new order for the authenticated user
 const createOrder = async (req, res) => {
     const { shipping_address, items } = req.body || {};
-
-    // Get the user ID from the authenticated token.
-    const user_id = Number(req.user.id);
+    const user_id = Number(req.user?.id);
 
     if (!Number.isSafeInteger(user_id) || user_id <= 0) {
         return res.status(401).json({
-            error: 'Invalid authenticated user'
+            success: false,
+            message: 'Invalid authenticated user'
         });
     }
 
-    // Validate shipping address
-    if (
-        typeof shipping_address !== 'string' ||
-        shipping_address.trim().length === 0
-    ) {
+    if (typeof shipping_address !== 'string' || shipping_address.trim().length === 0) {
         return res.status(400).json({
-            error: 'Shipping address is required'
+            success: false,
+            message: 'Shipping address is required'
         });
     }
 
-    // Validate items array
     if (!Array.isArray(items) || items.length === 0) {
         return res.status(400).json({
-            error: 'At least one order item is required'
+            success: false,
+            message: 'At least one order item is required'
         });
     }
 
-    // Validate each item
     for (const item of items) {
         if (
             !item ||
@@ -92,27 +97,25 @@ const createOrder = async (req, res) => {
             item.quantity <= 0
         ) {
             return res.status(400).json({
-                error: 'Each item must have a valid product ID and positive quantity'
+                success: false,
+                message: 'Each item must have a valid product ID and positive quantity'
             });
         }
     }
 
-    // Combine repeated product IDs
     const combinedItems = new Map();
 
     for (const item of items) {
-        const currentQuantity =
-            combinedItems.get(item.product_id) || 0;
+        const nextQuantity = (combinedItems.get(item.product_id) || 0) + item.quantity;
 
-        const newQuantity = currentQuantity + item.quantity;
-
-        if (!Number.isSafeInteger(newQuantity)) {
+        if (!Number.isSafeInteger(nextQuantity)) {
             return res.status(400).json({
-                error: 'Invalid item quantity'
+                success: false,
+                message: 'Invalid item quantity'
             });
         }
 
-        combinedItems.set(item.product_id, newQuantity);
+        combinedItems.set(item.product_id, nextQuantity);
     }
 
     const normalizedItems = Array.from(
@@ -128,33 +131,44 @@ const createOrder = async (req, res) => {
         });
 
         return res.status(201).json({
+            success: true,
             message: 'Order created successfully',
             order: result.order,
             items: result.items
         });
     } catch (error) {
+        if (error.message === 'EMPTY_ORDER_ITEMS' || error.message === 'INVALID_QUANTITY') {
+            return res.status(400).json({
+                success: false,
+                message: 'Invalid order items'
+            });
+        }
+
         if (error.message === 'USER_NOT_FOUND') {
             return res.status(404).json({
-                error: 'User not found'
+                success: false,
+                message: 'User not found'
             });
         }
 
         if (error.message === 'PRODUCT_NOT_FOUND') {
             return res.status(404).json({
-                error: 'Product not found'
+                success: false,
+                message: 'Product not found'
             });
         }
 
         if (error.message === 'INSUFFICIENT_STOCK') {
             return res.status(409).json({
-                error: 'Insufficient stock'
+                success: false,
+                message: 'Insufficient stock'
             });
         }
 
         console.error(error);
-
         return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Internal server error'
         });
     }
 };

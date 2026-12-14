@@ -1,38 +1,34 @@
-/**
- * @fileoverview Database Connection Module (PostgreSQL)
- * @description Configures and exports a PostgreSQL connection pool.
- */
-
 const { Pool } = require('pg');
-require('dotenv').config();
 
-// PostgreSQL connection pool configuration.
+if (!process.env.DATABASE_URL) {
+    throw new Error('DATABASE_URL is missing in environment variables');
+}
+
+const useSSL =
+    process.env.NODE_ENV === 'production' &&
+    process.env.DB_SSL !== 'false';
+
 const pool = new Pool({
-    connectionString: process.env.DATABASE_URL
+    connectionString: process.env.DATABASE_URL,
+    ...(useSSL && { ssl: { rejectUnauthorized: true } })
 });
 
-// Handle unexpected errors on idle client connections.
 pool.on('error', (err) => {
-    console.error(
-        'Unexpected failure on idle PostgreSQL client:',
-        err.message
-    );
+    console.error('Idle PostgreSQL client error:', err.message);
 });
 
-// Test database connectivity on server startup.
-pool.query('SELECT NOW()', (err, res) => {
-    if (err) {
+const connectDB = async () => {
+    try {
+        await pool.query('SELECT 1');
+        console.log('PostgreSQL connected successfully');
+    } catch (err) {
         console.error('Database connection failed:', err.message);
-    } else {
-        console.log(
-            'PostgreSQL connected successfully at:',
-            res.rows[0].now
-        );
+        throw err;
     }
-});
+};
 
-// Export query helper and pool instance.
 module.exports = {
     query: (text, params) => pool.query(text, params),
+    connectDB,
     pool
 };

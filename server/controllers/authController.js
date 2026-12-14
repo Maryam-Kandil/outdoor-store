@@ -1,67 +1,47 @@
-const userModel = require('../models/userModel');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
+const userModel = require('../models/userModel');
 
-// Register a new customer
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 const register = async (req, res) => {
-    const {
-        first_name,
-        last_name,
-        email,
-        phone,
-        password
-    } = req.body || {};
+    const { first_name, last_name, email, phone, password } = req.body || {};
 
-    // Validate required fields
     if (
         typeof first_name !== 'string' ||
         !first_name.trim() ||
         typeof last_name !== 'string' ||
         !last_name.trim() ||
         typeof email !== 'string' ||
-        !email.trim() ||
+        !EMAIL_REGEX.test(email.trim()) ||
         typeof password !== 'string' ||
+        password.trim().length === 0 ||
         password.length < 8
     ) {
         return res.status(400).json({
-            error: 'First name, last name, valid email, and password of at least 8 characters are required'
+            success: false,
+            message: 'First name, last name, valid email, and password of at least 8 characters are required'
         });
     }
 
-    // Validate phone
-    if (
-        phone !== undefined &&
-        phone !== null &&
-        typeof phone !== 'string'
-    ) {
+    if (phone !== undefined && phone !== null && typeof phone !== 'string') {
         return res.status(400).json({
-            error: 'Phone must be a string'
-        });
-    }
-
-    if (!process.env.JWT_SECRET) {
-        console.error('JWT_SECRET is missing');
-
-        return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Phone must be a string'
         });
     }
 
     const normalizedEmail = email.trim().toLowerCase();
 
     try {
-        // Check whether the email is already registered
-        const existingUser = await userModel.getUserForLogin(
-            normalizedEmail
-        );
-
+        const existingUser = await userModel.getUserForLogin(normalizedEmail);
         if (existingUser) {
             return res.status(409).json({
-                error: 'Email is already registered'
+                success: false,
+                message: 'Email is already registered'
             });
         }
 
-        // Hash the password before storing it
         const passwordHash = await bcrypt.hash(password, 12);
 
         const user = await userModel.createUser({
@@ -73,26 +53,26 @@ const register = async (req, res) => {
         });
 
         return res.status(201).json({
+            success: true,
             message: 'Registration successful',
             user
         });
     } catch (error) {
-        // Handle duplicate email at database level
         if (error.code === '23505') {
             return res.status(409).json({
-                error: 'Email is already registered'
+                success: false,
+                message: 'Email is already registered'
             });
         }
 
         console.error(error);
-
         return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Internal server error'
         });
     }
 };
 
-// Log in an existing user
 const login = async (req, res) => {
     const { email, password } = req.body || {};
 
@@ -103,53 +83,38 @@ const login = async (req, res) => {
         !password
     ) {
         return res.status(400).json({
-            error: 'Email and password are required'
-        });
-    }
-
-    if (!process.env.JWT_SECRET) {
-        console.error('JWT_SECRET is missing');
-
-        return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Email and password are required'
         });
     }
 
     try {
-        const user = await userModel.getUserForLogin(
-            email.trim().toLowerCase()
-        );
+        const user = await userModel.getUserForLogin(email.trim().toLowerCase());
 
-        // Use the same message for an unknown email or incorrect password
+        // Generic error avoids leaking whether the email exists
         if (!user) {
             return res.status(401).json({
-                error: 'Invalid email or password'
+                success: false,
+                message: 'Invalid email or password'
             });
         }
 
-        const passwordMatches = await bcrypt.compare(
-            password,
-            user.password_hash
-        );
-
+        const passwordMatches = await bcrypt.compare(password, user.password_hash);
         if (!passwordMatches) {
             return res.status(401).json({
-                error: 'Invalid email or password'
+                success: false,
+                message: 'Invalid email or password'
             });
         }
 
         const token = jwt.sign(
-            {
-                role: user.role
-            },
+            { role: user.role },
             process.env.JWT_SECRET,
-            {
-                subject: String(user.id),
-                expiresIn: '1h'
-            }
+            { subject: String(user.id), expiresIn: '1h' }
         );
 
-        return res.json({
+        return res.status(200).json({
+            success: true,
             message: 'Login successful',
             token,
             user: {
@@ -162,9 +127,9 @@ const login = async (req, res) => {
         });
     } catch (error) {
         console.error(error);
-
         return res.status(500).json({
-            error: 'Internal server error'
+            success: false,
+            message: 'Internal server error'
         });
     }
 };

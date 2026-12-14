@@ -1,49 +1,52 @@
 const jwt = require('jsonwebtoken');
 
-// Verify the user's authentication token
 const authenticateToken = (req, res, next) => {
     const authHeader = req.headers.authorization;
-
-    // Check if the Authorization header contains a valid Bearer token
     const match = authHeader?.match(/^Bearer\s+(\S+)$/i);
 
     if (!match) {
         return res.status(401).json({
-            error: 'Authentication token is required'
+            success: false,
+            message: 'Authentication token is required'
         });
     }
 
     const token = match[1];
 
     try {
-        // Verify the token signature and expiration
         const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-        // Validate the token payload
+        if (!decoded || typeof decoded !== 'object') {
+            return res.status(401).json({
+                success: false,
+                message: 'Invalid token payload'
+            });
+        }
+
+        const userId = Number(decoded.sub);
+
         if (
-            typeof decoded !== 'object' ||
-            decoded === null ||
-            !Number.isSafeInteger(Number(decoded.sub)) ||
-            Number(decoded.sub) <= 0 ||
+            !Number.isSafeInteger(userId) ||
+            userId <= 0 ||
             !Number.isInteger(decoded.exp) ||
             !['customer', 'admin'].includes(decoded.role)
         ) {
             return res.status(401).json({
-                error: 'Invalid token payload'
+                success: false,
+                message: 'Invalid token payload'
             });
         }
 
-        // Attach authenticated user information to the request
         req.user = {
-            id: Number(decoded.sub),
+            id: userId,
             role: decoded.role
         };
 
         next();
-
-    } catch (error) {
+    } catch (err) {
         return res.status(401).json({
-            error: 'Invalid or expired token'
+            success: false,
+            message: 'Invalid or expired token'
         });
     }
 };
