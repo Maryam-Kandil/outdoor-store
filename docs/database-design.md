@@ -182,6 +182,7 @@ The database uses primary keys and foreign keys to maintain relationships betwee
 The following diagram illustrates the relationships between the database tables.
 
 ```mermaid
+
 erDiagram
     users {
         INTEGER id PK
@@ -230,9 +231,10 @@ erDiagram
         NUMERIC unit_price
     }
 
-    users o|--o{ orders : places
-    orders o|--o{ order_items : contains
-    products o|--o{ order_items : appears_in
+    users ||--o{ orders : places
+    orders ||--o{ order_items : contains
+    products ||--o{ order_items : appears_in
     products ||--o{ product_categories : assigned_to
     categories ||--o{ product_categories : includes
+
 ```
